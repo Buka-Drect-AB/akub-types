@@ -19,5 +19,7 @@ exports.tableCollections = {
     orders: "orders",
     serviceRequests: "serviceRequests",
     paymentRecords: "paymentRecords",
+    charges: "charges",
+    settlementAccounts: "settlementAccounts",
 };
 //# sourceMappingURL=table.js.map

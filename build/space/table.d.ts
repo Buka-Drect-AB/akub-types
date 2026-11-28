@@ -137,6 +137,7 @@ export type FloorTable = {
     updatedAt?: number;
 };
 export type TableSessionStatus = "open" | "closed";
+export type SessionSettlementStatus = "unpaid" | "partial" | "paid";
 export type TableSession = {
     id: string;
     space_id: string;
@@ -145,10 +146,16 @@ export type TableSession = {
     status: TableSessionStatus;
     opened_at: number;
     closed_at?: number;
+    /** Sum of non-cancelled dine-in order totals. */
+    amount_due?: number;
+    /** Sum of successful Akub-rail shares for this session. */
+    amount_paid?: number;
+    settlement_status?: SessionSettlementStatus;
     iat: number;
     updatedAt?: number;
 };
-export type TableOrderStatus = "pending" | "accepted" | "preparing" | "ready" | "served" | "cancelled";
+export type TableOrderStatus = "awaiting_payment" | "pending" | "accepted" | "preparing" | "ready" | "served" | "cancelled";
+export type TableOrderChannel = "dine_in" | "remote";
 export type TableOrderItem = {
     menu_item_id: string;
     name: string;
@@ -161,9 +168,12 @@ export type TableOrder = {
     id: string;
     space_id: string;
     venue_id: string;
-    floor_table_id: string;
-    session_id: string;
+    /** Empty for remote orders, which are not tied to a floor table. */
+    floor_table_id?: string;
+    session_id?: string;
     reference?: string;
+    /** Dine-in when omitted. Remote orders have no floor table. */
+    channel?: TableOrderChannel;
     items: TableOrderItem[];
     total: number;
     currency?: string;
@@ -184,6 +194,62 @@ export type ServiceRequest = {
     status: ServiceRequestStatus;
     iat: number;
     resolved_at?: number;
+    updatedAt?: number;
+};
+export type ChargeKind = "session_share" | "remote_order";
+export type ChargeStatus = "pending" | "successful" | "failed" | "expired";
+/** Gateway charge on the `tables` database. Document id is the tx_ref. */
+export type TableCharge = {
+    id: string;
+    tx_ref: string;
+    kind: ChargeKind;
+    space_id: string;
+    venue_id: string;
+    session_id?: string;
+    order_id?: string;
+    amount: number;
+    currency: "NGN";
+    /** Platform rate. 0.025 means Akub keeps 2.5%. */
+    commission_rate: number;
+    /** Intended merchant share after the platform commission. */
+    merchant_share: number;
+    subaccount_id: string;
+    status: ChargeStatus;
+    /** Unix seconds. Pending charges reserve balance until this time. */
+    reserved_until: number;
+    checkout_url?: string;
+    customer_email?: string;
+    customer_name?: string;
+    flutterwave_transaction_id?: number;
+    iat: number;
+    updatedAt?: number;
+};
+export type TableSettlementStatus = "active";
+/**
+ * One Flutterwave collection subaccount per business.
+ * Bank details stay off guest payloads and QR stands.
+ */
+export type TableSettlementAccount = {
+    id: string;
+    space_id: string;
+    status: TableSettlementStatus;
+    /** Flutterwave subaccount id passed on Payments.create (RS_…). */
+    subaccount_id: string;
+    /** Numeric id used to update the subaccount. */
+    flw_id: number;
+    account_bank: string;
+    account_number: string;
+    bank_name?: string;
+    account_name?: string;
+    business_name: string;
+    business_email: string;
+    business_mobile: string;
+    business_contact: string;
+    split_type: "percentage";
+    /** Share Flutterwave sends to the business. Platform keeps the rest. */
+    split_value: number;
+    commission_rate: number;
+    iat: number;
     updatedAt?: number;
 };
 export type PaymentRecordMethod = "cash" | "bank_transfer" | "card_pos" | string;
@@ -214,4 +280,6 @@ export declare const tableCollections: {
     readonly orders: "orders";
     readonly serviceRequests: "serviceRequests";
     readonly paymentRecords: "paymentRecords";
+    readonly charges: "charges";
+    readonly settlementAccounts: "settlementAccounts";
 };
